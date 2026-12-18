@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from typing import Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from dotenv import load_dotenv
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -120,6 +121,9 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
 )
+
+# Plans, bundles and exports are large JSON/Markdown bodies that compress well.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # Include routes
 app.include_router(router, prefix="/api/v1", tags=["planning"])

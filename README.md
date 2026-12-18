@@ -219,6 +219,22 @@ Answering in a thread returns `thread_coverage`, `phase_coverage` and
 
 Get session status and metadata (including a per-thread summary).
 
+### GET `/api/v1/session/{id}/export`
+
+Download the session as a file, built from stored state with no model calls,
+so it also works for sessions that haven't been finished.
+
+- `format`: `markdown` (default), `json`, or `zip` (both files in one archive)
+- `view`: `builder` (default), `stakeholder`, `investor` or `agent_spec`; plan
+  sections are filtered by this view the same way `/finish` filters them
+
+```bash
+curl -OJ "http://localhost:8000/api/v1/session/$SESSION_ID/export?format=zip"
+```
+
+Responses over 1 KB are gzip-compressed when the client sends
+`Accept-Encoding: gzip`.
+
 ## Configuration
 
 ### Backend Environment Variables
