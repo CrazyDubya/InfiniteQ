@@ -3,7 +3,10 @@ FastAPI routes for the InfiniteQ planning harness.
 Version 0.2: Adds thread management endpoints.
 """
 import logging
-from fastapi import APIRouter, HTTPException, Request
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import Response
 from app.api.rate_limit import (
     limiter,
     RATE_LIMIT_LLM,
@@ -26,7 +29,9 @@ from app.models.schema import (
     ThreadAnswerResponse,
     SubmitReflectionRequest,
     SubmitReflectionResponse,
+    ViewProfile,
 )
+from app.services import session_export
 from app.services.session_manager import SessionManager
 from app.services.question_engine import QuestionEngine
 from app.services.plan_reducer import PlanReducer
@@ -771,3 +776,40 @@ async def get_session_status(session_id: str, request: Request):
     except Exception as e:
         logger.error(f"Status check failed: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/session/{session_id}/export")
+@limiter.limit(RATE_LIMIT_READ)
+async def export_session(
+    session_id: str,
+    request: Request,
+    format: Literal["markdown", "json", "zip"] = Query("markdown"),
+    view: ViewProfile = Query(ViewProfile.BUILDER),
+):
+    """
+    Download the session as Markdown, JSON, or a zip containing both.
+
+    Built from stored state, so it makes no model calls and works for
+    sessions that haven't been finished. Plan chunks are filtered by ``view``
+    exactly as /finish filters them.
+    """
+    session = _session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    base = session_export.export_basename(session)
+    if format == "json":
+        body = session_export.to_json(session, view, _filter_plan_chunks_by_view)
+        media_type, filename = "application/json", f"{base}.json"
+    elif format == "zip":
+        body = session_export.to_zip(session, view, _filter_plan_chunks_by_view)
+        media_type, filename = "application/zip", f"{base}.zip"
+    else:
+        body = session_export.to_markdown(session, view, _filter_plan_chunks_by_view)
+        media_type, filename = "text/markdown; charset=utf-8", f"{base}.md"
+
+    return Response(
+        content=body,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
