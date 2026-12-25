@@ -9,8 +9,10 @@ import type {
   CreateSessionResponse,
   CreateThreadRequest,
   CreateThreadResponse,
+  ExportFormat,
   FinishRequest,
   FinishResponse,
+  ListSessionsResponse,
   ListThreadsResponse,
   SessionStatus,
   SubmitReflectionRequest,
@@ -219,6 +221,50 @@ export const apiService = {
       `/session/${sessionId}/threads/${threadId}/insights`
     );
     return response.data;
+  },
+
+  /**
+   * List recent sessions (for a history/resume UI)
+   */
+  listSessions: async (limit = 50): Promise<ListSessionsResponse> => {
+    const response = await api.get<ListSessionsResponse>('/sessions', {
+      params: { limit },
+    });
+    return response.data;
+  },
+
+  /**
+   * Permanently delete a session
+   */
+  deleteSession: async (sessionId: string): Promise<void> => {
+    await api.delete(`/session/${sessionId}`);
+  },
+
+  /**
+   * Download the session as Markdown, JSON, or a zip bundling both -
+   * built server-side from stored state, so it works before /finish too.
+   * Returns the file content and the filename the server suggested.
+   */
+  exportSession: async (
+    sessionId: string,
+    options: { format?: ExportFormat; viewProfile?: ViewProfile } = {}
+  ): Promise<{ blob: Blob; filename: string }> => {
+    const response = await api.get(`/session/${sessionId}/export`, {
+      params: {
+        format: options.format ?? 'zip',
+        view: options.viewProfile ?? ViewProfile.BUILDER,
+      },
+      responseType: 'blob',
+    });
+
+    const disposition: string = response.headers['content-disposition'] ?? '';
+    const match = disposition.match(/filename="?([^";]+)"?/);
+    const fallbackExt = (options.format ?? 'zip') === 'markdown' ? 'md' : (options.format ?? 'zip');
+
+    return {
+      blob: response.data,
+      filename: match?.[1] ?? `project-plan.${fallbackExt}`,
+    };
   },
 
   /**

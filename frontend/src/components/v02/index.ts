@@ -7,3 +7,4 @@ export { ProfileForms } from "./ProfileForms";
 export { ThreadManager } from "./ThreadManager";
 export { ReflectionInput } from "./ReflectionInput";
 export { ExecutionBundleViewer } from "./ExecutionBundleViewer";
+export { SessionHistory } from "./SessionHistory";

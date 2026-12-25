@@ -314,3 +314,24 @@ export interface FinishResponse {
   execution_bundle?: ExecutionBundle | null;
   plan_chunks?: PlanChunk[];
 }
+
+// ============================================================================
+// Session history
+// ============================================================================
+
+export interface SessionSummary {
+  session_id: string;
+  title: string;
+  mode: Mode;
+  created_at: string;
+  updated_at: string;
+  completed: boolean;
+  thread_count: number;
+}
+
+export interface ListSessionsResponse {
+  sessions: SessionSummary[];
+}
+
+export type ExportFormat = "markdown" | "json" | "zip";
+

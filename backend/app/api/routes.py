@@ -20,6 +20,8 @@ from app.models.schema import (
     AnswerResponse,
     FinishRequest,
     FinishResponse,
+    DeleteSessionResponse,
+    ListSessionsResponse,
     # v0.2 Thread API models
     CreateThreadRequest,
     CreateThreadResponse,
@@ -118,6 +120,29 @@ def _filter_plan_chunks_by_view(chunks: list, view_profile) -> list:
     ]
 
     return filtered
+
+
+@router.get("/sessions", response_model=ListSessionsResponse)
+@limiter.limit(RATE_LIMIT_READ)
+async def list_sessions(request: Request, limit: int = Query(50, ge=1, le=200)):
+    """
+    List recent sessions as lightweight summaries, for a history/resume UI.
+
+    Args:
+        request: FastAPI request object (for rate limiting)
+        limit: Maximum number of sessions to return (1-200, default 50)
+
+    Returns:
+        Recent sessions, newest-first where the storage backend orders them
+        that way (guaranteed for the default file backend)
+    """
+    try:
+        summaries = _session_manager.list_session_summaries(limit=limit)
+        return ListSessionsResponse(sessions=summaries)
+
+    except Exception as e:
+        logger.error(f"Session listing failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/session", response_model=CreateSessionResponse)
@@ -775,6 +800,32 @@ async def get_session_status(session_id: str, request: Request):
         raise
     except Exception as e:
         logger.error(f"Status check failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/session/{session_id}", response_model=DeleteSessionResponse)
+@limiter.limit(RATE_LIMIT_READ)
+async def delete_session(session_id: str, request: Request):
+    """
+    Delete a session permanently.
+
+    Args:
+        session_id: Session identifier
+        request: FastAPI request object (for rate limiting)
+
+    Returns:
+        Whether a session was actually deleted (404 if it didn't exist)
+    """
+    try:
+        deleted = _session_manager.delete_session(session_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Session not found")
+        return DeleteSessionResponse(deleted=True)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Session deletion failed: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 

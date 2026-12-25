@@ -97,6 +97,8 @@ def test_limiter_finds_starlette_request_on_every_limited_route(client):
         routes.submit_reflection,
         routes.get_thread_insights,
         routes.get_session_status,
+        routes.list_sessions,
+        routes.delete_session,
     ]
 
     for fn in limited:
