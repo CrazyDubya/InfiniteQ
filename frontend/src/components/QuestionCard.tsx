@@ -70,7 +70,15 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                 className="other-text-input"
                 value={otherText}
                 onChange={(e) => setOtherText(e.target.value)}
-                placeholder="Please specify..."
+                onKeyDown={(e) => {
+                  // Ctrl+Enter / Cmd+Enter submits; plain Enter still adds a newline.
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canSubmit && !disabled) {
+                    e.preventDefault();
+                    handleSubmit();
+                  }
+                }}
+                placeholder="Please specify... (Ctrl+Enter to submit)"
+                aria-keyshortcuts="Control+Enter Meta+Enter"
                 rows={2}
                 disabled={disabled}
               />
