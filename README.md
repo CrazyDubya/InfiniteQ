@@ -219,6 +219,16 @@ Answering in a thread returns `thread_coverage`, `phase_coverage` and
 
 Get session status and metadata (including a per-thread summary).
 
+### GET `/api/v1/sessions`
+
+List recent sessions as lightweight summaries (title, mode, timestamps,
+completion status) — powers the "Previous Sessions" list in the UI. Accepts
+`limit` (1-200, default 50).
+
+### DELETE `/api/v1/session/{id}`
+
+Permanently delete a session. 404 if it doesn't exist.
+
 ### GET `/api/v1/session/{id}/export`
 
 Download the session as a file, built from stored state with no model calls,
@@ -528,6 +538,19 @@ Reflection pulses are decided from the conversation so far rather than a random 
 - At least 3 questions since the last reflection, forced at 12
 - Two or more very short answers in the last three (possible confusion)
 - A large coverage imbalance between dimensions
+
+### Rendered Plans, Full-Bundle Export, and Session History
+The final brief renders as formatted Markdown (sanitized before it touches the
+DOM — it's LLM-generated text that can echo user input) instead of a raw text
+block. A "Previous Sessions" list on the start screen surfaces every session
+the backend has stored — not just the one most-recently touched locally — so
+an in-progress session can be resumed and a finished one re-downloaded
+(`GET /sessions`, `DELETE /session/{id}`) from any browser, days later, with
+no server-side change beyond two small routes: `list_sessions()` and
+`delete_session()` already existed on `SessionManager`. The final-plan screen
+also gets an "Export Full Bundle" button wired to the existing
+`GET /session/{id}/export?format=zip` endpoint, which bundles the plan,
+execution bundle and session JSON with no model calls.
 
 ### Not wired in: semantic coverage assessment
 `CoverageQualityAssessor` can score answers on specificity, completeness, novelty and

@@ -24,7 +24,8 @@ from app.models.schema import (
     ThreadState,
     ThreadType,
     Mode,
-    PlanNote
+    PlanNote,
+    SessionSummary
 )
 from app.services.vultr_client import VultrClient
 from app.services.model_registry import ModelRegistry
@@ -754,6 +755,46 @@ class SessionManager:
             List of session IDs
         """
         return self.storage.list_ids()
+
+    def list_session_summaries(self, limit: int = 50) -> List[SessionSummary]:
+        """
+        List recent sessions as lightweight summaries, for a history/resume UI.
+
+        Reads each session to build its summary (title, mode, timestamps,
+        thread count), so this is O(limit) storage reads rather than free -
+        the ``limit`` bound keeps that cost predictable. FileStorage.list_ids()
+        already returns newest-first; other backends may not guarantee order.
+
+        Args:
+            limit: Maximum number of sessions to return
+
+        Returns:
+            Session summaries, most-recently-touched first where the backend
+            orders them that way
+        """
+        summaries: List[SessionSummary] = []
+        for session_id in self.storage.list_ids()[:limit]:
+            session = self.get_session(session_id)
+            if not session:
+                # Deleted or corrupted between list_ids() and get(); skip it
+                # rather than failing the whole listing.
+                continue
+
+            title = session.idea_brief.normalized_summary or session.idea_brief.raw_input
+            if len(title) > 80:
+                title = title[:79].rstrip() + "…"
+
+            summaries.append(SessionSummary(
+                session_id=session.session_id,
+                title=title,
+                mode=session.mode,
+                created_at=session.created_at,
+                updated_at=session.updated_at,
+                completed=session.completed,
+                thread_count=len(session.threads)
+            ))
+
+        return summaries
 
     def list_threads(self, session_id: str) -> List[ThreadState]:
         """

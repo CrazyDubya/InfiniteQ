@@ -13,6 +13,7 @@ import { CoverageDisplay } from './components/CoverageDisplay';
 import { ThreadManager } from './components/v02/ThreadManager';
 import { ReflectionInput } from './components/v02/ReflectionInput';
 import { ExecutionBundleViewer } from './components/v02/ExecutionBundleViewer';
+import { SessionHistory } from './components/v02/SessionHistory';
 import { apiService } from './services/api';
 import type {
   Answer,
@@ -252,27 +253,37 @@ function App() {
     const stored = localStorage.getItem(SESSION_STORAGE_KEY);
     if (!stored) return;
 
+    try {
+      const session: StoredSession = JSON.parse(stored);
+      await handleResumeSession(session.sessionId);
+    } catch {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      setHasRecoverableSession(false);
+    }
+  };
+
+  /** Resume any still-open session by id, whether from the recovery banner or the history list. */
+  const handleResumeSession = async (id: string) => {
     setLoading(true);
     setError(null);
 
     try {
-      const session: StoredSession = JSON.parse(stored);
       const [listing, status] = await Promise.all([
-        apiService.listThreads(session.sessionId),
-        apiService.getSessionStatus(session.sessionId),
+        apiService.listThreads(id),
+        apiService.getSessionStatus(id),
       ]);
 
-      setSessionId(session.sessionId);
+      setSessionId(id);
       setThreads(listing.threads);
       setActiveThreadId(listing.active_thread_id);
       setGlobalCoverage(status.coverage);
       setHasRecoverableSession(false);
       setState('interview');
     } catch (err: any) {
-      console.error('Failed to recover session:', err);
+      console.error('Failed to resume session:', err);
       localStorage.removeItem(SESSION_STORAGE_KEY);
       setHasRecoverableSession(false);
-      setError('That session is no longer available. Please start a new one.');
+      setError(describeError(err, 'That session is no longer available.'));
     } finally {
       setLoading(false);
     }
@@ -319,7 +330,12 @@ function App() {
         </div>
       )}
 
-      {state === 'input' && <IdeaInput onSubmit={handleStartSession} loading={loading} />}
+      {state === 'input' && (
+        <>
+          <IdeaInput onSubmit={handleStartSession} loading={loading} />
+          <SessionHistory onResume={handleResumeSession} busy={loading} />
+        </>
+      )}
 
       {state === 'interview' && sessionId && (
         <div className="interview-layout">
@@ -364,11 +380,13 @@ function App() {
         </div>
       )}
 
-      {state === 'complete' && (
+      {state === 'complete' && sessionId && (
         <div className="final-layout">
           <FinalPlan
+            sessionId={sessionId}
             jsonPlan={finalPlan}
             markdownBrief={markdownBrief}
+            viewProfile={viewProfile}
             onStartNew={handleStartNew}
           />
           {executionBundle && <ExecutionBundleViewer bundle={executionBundle} />}

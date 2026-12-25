@@ -409,6 +409,27 @@ class FinishResponse(BaseModel):
     plan_chunks: List[PlanChunk] = Field(default_factory=list)
 
 
+class SessionSummary(BaseModel):
+    """Lightweight summary of a session, for a history/resume list."""
+    session_id: str
+    title: str
+    mode: Mode
+    created_at: str
+    updated_at: str
+    completed: bool
+    thread_count: int
+
+
+class ListSessionsResponse(BaseModel):
+    """Response listing recent sessions, newest first."""
+    sessions: List[SessionSummary] = Field(default_factory=list)
+
+
+class DeleteSessionResponse(BaseModel):
+    """Response from deleting a session."""
+    deleted: bool
+
+
 # Thread API Models (v0.2)
 
 class CreateThreadRequest(BaseModel):
